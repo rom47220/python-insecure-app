@@ -1,0 +1,56 @@
+name: DevSecOps - Gitleaks Secret Scan
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  gitleaks_scan:
+    name: Run Gitleaks & Evaluate Threshold
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Tools (Gitleaks & jq)
+        run: |
+          sudo apt-get update && sudo apt-get install -y jq
+          GITLEAKS_VERSION="8.21.2"
+          wget -q https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz
+          tar -xzf gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz
+          sudo mv gitleaks /usr/local/bin/
+          gitleaks version
+
+      - name: Scan repository and enforce threshold
+        run: |
+          gitleaks detect --source . --log-opts='--all' --redact --verbose --report-format json --report-path gitleaks-report.json --exit-code 0
+
+          if [ ! -f gitleaks-report.json ] || [ ! -s gitleaks-report.json ]; then
+            echo "[]" > gitleaks-report.json
+          fi
+
+          SECRET_COUNT=$(jq 'length' gitleaks-report.json)
+          echo "=============================================="
+          echo "Gitleaks a découvert $SECRET_COUNT secrets dans ce dépôt."
+          echo "=============================================="
+
+          if [ "$SECRET_COUNT" -gt 3 ]; then
+            echo "::error::ALERTE CRITIQUE : $SECRET_COUNT secrets trouvés (seuil toléré : 3). Échec du build !"
+            exit 1
+          else
+            echo "OK : $SECRET_COUNT secrets trouvés. Seuil respecté, validation du job."
+          fi
+
+      - name: Upload Gitleaks report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-report
+          path: gitleaks-report.json
+          retention-days: 7
