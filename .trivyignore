@@ -1,0 +1,3 @@
+# Exemple pedagogique d'exception temporaire pour le TP.
+# urllib3 a corrige cette CVE a partir de la version 1.26.5.
+CVE-2021-33503 exp:2026-12-31
