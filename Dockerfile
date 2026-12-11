@@ -22,5 +22,6 @@ RUN useradd --no-create-home $NONROOT \
 	&& python3 -m uv pip install --no-cache --no-deps -r requirements/common.txt
 USER $NONROOT
 COPY --chown=$NONROOT app app
-ENTRYPOINT [ "" ]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD ["python3", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:1337/openapi.json', timeout=2).close()"]
 CMD [ "python3", "-m", "fastapi", "run", "app/main.py", "--port", "1337" ]

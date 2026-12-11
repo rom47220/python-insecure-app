@@ -1,0 +1,38 @@
+name: DevSecOps - Checkov IaC Security Scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  checkov-iac:
+    name: Checkov IaC Quality Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Checkov IaC Scan (Terraform & Dockerfile)
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: .
+          framework: terraform,dockerfile
+          # Analyser le Dockerfile principal et écarter les variantes de démonstration.
+          skip_path: 'Dockerfile\.|caddy/'
+          skip_download: 'true'
+          output_format: cli,sarif
+          output_file_path: console,checkov-results.sarif
+          soft_fail: 'false'
+
+      - name: Upload Checkov SARIF to GitHub Code Scanning
+        if: ${{ always() && hashFiles('checkov-results.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          category: checkov-iac
+          sarif_file: checkov-results.sarif
