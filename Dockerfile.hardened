@@ -1,0 +1,23 @@
+# syntax=docker/dockerfile:1
+FROM python:3.13-slim-trixie AS builder
+
+WORKDIR /build
+COPY requirements.txt .
+
+# Utiliser le même chemin Python que dans le runtime Distroless.
+RUN ln -s /usr/local/bin/python /usr/bin/python \
+    && /usr/bin/python -m venv --without-pip /opt/venv \
+    && python -m pip --python /opt/venv/bin/python install --no-cache-dir -r requirements.txt
+
+FROM gcr.io/distroless/python3-debian13:nonroot AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+WORKDIR /app
+
+COPY --from=builder /opt/venv /opt/venv
+COPY app ./app
+
+USER nonroot:nonroot
+EXPOSE 1337
+ENTRYPOINT ["/opt/venv/bin/python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "1337"]
