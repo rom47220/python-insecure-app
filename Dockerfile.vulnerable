@@ -1,0 +1,19 @@
+# Image de référence du TP, réservée aux mesures avant durcissement.
+FROM python:3.13
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y \
+    curl \
+    wget \
+    netcat-openbsd \
+    vim
+
+COPY requirements.txt .
+RUN python -m pip install -r requirements.txt
+
+COPY app ./app
+
+# Sans directive USER, ce conteneur utilise l'UID 0.
+EXPOSE 1337
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "1337"]
